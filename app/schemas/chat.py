@@ -13,6 +13,7 @@ class ChatMessageIn(APIModel):
 class ChatRequest(APIModel):
     message: str = Field(..., min_length=1, max_length=1200)
     history: list[ChatMessageIn] = Field(default_factory=list, max_length=8)
+    opportunity_id: str | None = Field(default=None, min_length=1, max_length=80)
 
 
 class ChatResponse(APIModel):

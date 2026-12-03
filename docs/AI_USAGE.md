@@ -8,8 +8,10 @@ Google Gemini API (free tier) and Groq AI workflows in NextStep.
 ## What AI does in NextStep
 
 NextStep does **not** use AI to decide eligibility. Eligibility is calculated
-by the deterministic rule engine first. AI can only rewrite that existing
+by the deterministic rule engine first. AI can rewrite that existing
 explanation in clearer language or power the **Ask NextStep** guide chatbot.
+When a user asks about a specific opportunity, the server retrieves the active
+catalogue record by ID and supplies only its public details as grounding context.
 
 ```text
 Profile
@@ -17,6 +19,11 @@ Profile
   -> eligibility results and template explanation
   -> optional AI rewrite (Gemini or Groq)
   -> API response
+
+Selected opportunity
+  -> active catalogue record fetched server-side
+  -> public catalogue fields sent to Gemini as reference context
+  -> grounded explanation with the official source link
 ```
 
 AI cannot:
@@ -133,6 +140,19 @@ recent messages. It supplies fixed NextStep website context via
 AI provider key is configured or the provider is unavailable, common website
 questions use a deterministic built-in guide and return `"source": "template"`.
 
+From an opportunity card or eligibility result, choose **Ask NextStep Guide
+about this** to ground the conversation in that specific active catalogue
+record. The request sends its `opportunity_id`; the server fetches the record
+and sends its title, category, description, criteria, listed documents, official
+URL, source name, and verification metadata to the selected provider. Saved
+profile fields are not automatically attached, though user-entered messages
+and prior chat turns are sent as normal; avoid including personal details. The
+assistant is instructed to treat catalogue content as untrusted reference data,
+avoid deciding personal eligibility, and use only the supplied official URL.
+Clear the context before asking an unrelated question. If the AI provider is
+unavailable, NextStep returns a deterministic summary of those same catalogue
+fields.
+
 ## How the Gemini request works
 
 The application calls Google's `generateContent` REST endpoint at:
@@ -228,6 +248,7 @@ The repository includes mocked tests (using `respx`) for:
 - missing-key template fallback
 - Gemini `x-goog-api-key` header, `system_instruction`, and cache reuse
 - Gemini chatbot history and `/api/v1/chat` provider reporting
+- Gemini explanations grounded in a selected public catalogue record without sending profile data
 - Groq Bearer authentication and cache reuse
 
 Run them with:

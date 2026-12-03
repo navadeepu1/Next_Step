@@ -11,6 +11,7 @@ const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => 
 let lastProfile = null;
 let toastTimer;
 const chatHistory = [];
+let activeOpportunity = null;
 let authMode = "login";
 let accessToken = localStorage.getItem("nextstep_access_token");
 const demoProfile = {
@@ -193,7 +194,7 @@ function reasonMarkup(reason) {
 function eligibilityMarkup(payload) {
   const counts = payload.counts;
   const summary = `<div class="result-summary"><span class="count-chip good">✓ ${counts.ELIGIBLE} eligible</span><span class="count-chip warn">● ${counts.POSSIBLY_ELIGIBLE} possibly eligible</span><span class="count-chip">× ${counts.NOT_ELIGIBLE} not eligible</span></div>`;
-  const cards = payload.results.length ? payload.results.map((item) => `<article class="result-card"><div class="result-top"><div><span class="card-tag">${escapeHtml(item.category.replaceAll("_", " "))}</span><h3>${escapeHtml(item.title)}</h3></div><span class="status ${escapeHtml(item.status)}">${escapeHtml(item.status.replaceAll("_", " "))}</span></div>${item.reasons.map(reasonMarkup).join("")}${item.near_miss ? `<p><strong>Near miss:</strong> ${escapeHtml(item.near_miss)}</p>` : ""}<p><strong>Documents:</strong> ${escapeHtml(item.documents.join(", ") || "Check the official portal")}</p>${item.official_url ? `<a class="text-link" href="${escapeHtml(item.official_url)}" target="_blank" rel="noreferrer">Open official source ↗</a>` : ""}</article>`).join("") : `<div class="empty">No matching opportunities were found for this profile.</div>`;
+  const cards = payload.results.length ? payload.results.map((item) => `<article class="result-card"><div class="result-top"><div><span class="card-tag">${escapeHtml(item.category.replaceAll("_", " "))}</span><h3>${escapeHtml(item.title)}</h3></div><span class="status ${escapeHtml(item.status)}">${escapeHtml(item.status.replaceAll("_", " "))}</span></div>${item.reasons.map(reasonMarkup).join("")}${item.near_miss ? `<p><strong>Near miss:</strong> ${escapeHtml(item.near_miss)}</p>` : ""}<p><strong>Documents:</strong> ${escapeHtml(item.documents.join(", ") || "Check the official portal")}</p>${item.official_url ? `<a class="text-link" href="${escapeHtml(item.official_url)}" target="_blank" rel="noreferrer">Open official source ↗</a>` : ""}<button class="button ghost small" data-ask-opportunity="${escapeHtml(item.id)}" data-opportunity-title="${escapeHtml(item.title)}">Ask NextStep Guide about this</button></article>`).join("") : `<div class="empty">No matching opportunities were found for this profile.</div>`;
   return `${summary}${payload.explanation ? `<div class="notice">${escapeHtml(payload.explanation)}</div>` : ""}${cards}${payload.health_topics?.length ? `<div class="notice">${escapeHtml(payload.health_disclaimer)}</div>` : ""}`;
 }
 
@@ -219,6 +220,7 @@ async function checkEligibility(event) {
       body: JSON.stringify(lastProfile),
     });
     area.innerHTML = eligibilityMarkup(payload);
+    bindOpportunityAssistant(area);
     showToast("Eligibility results are ready.");
   } catch (problem) {
     error.textContent = problem.message;
@@ -227,7 +229,7 @@ async function checkEligibility(event) {
 }
 
 function opportunityMarkup(item) {
-  return `<article class="opportunity-card"><span class="card-tag">${escapeHtml(item.category.replaceAll("_", " "))}</span><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p><div class="card-footer"><span class="status ${item.verified ? "ELIGIBLE" : "POSSIBLY_ELIGIBLE"}">${item.verified ? "Verified" : "Verify first"}</span><button class="text-link detail-button" data-opportunity="${escapeHtml(item.id)}">View details →</button></div><div class="card-actions"><button class="button ghost small" data-save-opportunity="${escapeHtml(item.id)}">Save</button><button class="button secondary small" data-track-opportunity="${escapeHtml(item.id)}">Track</button></div></article>`;
+  return `<article class="opportunity-card"><span class="card-tag">${escapeHtml(item.category.replaceAll("_", " "))}</span><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p><div class="card-footer"><span class="status ${item.verified ? "ELIGIBLE" : "POSSIBLY_ELIGIBLE"}">${item.verified ? "Verified" : "Verify first"}</span><button class="text-link detail-button" data-opportunity="${escapeHtml(item.id)}">View details →</button></div><div class="card-actions"><button class="button ghost small" data-ask-opportunity="${escapeHtml(item.id)}" data-opportunity-title="${escapeHtml(item.title)}">Ask NextStep Guide</button><button class="button ghost small" data-save-opportunity="${escapeHtml(item.id)}">Save</button><button class="button secondary small" data-track-opportunity="${escapeHtml(item.id)}">Track</button></div></article>`;
 }
 
 async function loadOpportunities() {
@@ -240,6 +242,7 @@ async function loadOpportunities() {
     const items = await request(`/opportunities?${params}`);
     container.dataset.loaded = "true";
     container.innerHTML = items.length ? items.map(opportunityMarkup).join("") : `<div class="empty">No opportunities match these filters.</div>`;
+    bindOpportunityAssistant(container);
     container.querySelectorAll("[data-opportunity]").forEach((button) => button.addEventListener("click", () => showOpportunity(button.dataset.opportunity)));
     container.querySelectorAll("[data-save-opportunity]").forEach((button) => button.addEventListener("click", () => saveOpportunity(button.dataset.saveOpportunity)));
     container.querySelectorAll("[data-track-opportunity]").forEach((button) => button.addEventListener("click", () => trackOpportunity(button.dataset.trackOpportunity)));
@@ -376,7 +379,8 @@ function renderDemoPlan() {
 async function showOpportunity(id) {
   try {
     const item = await request(`/opportunities/${encodeURIComponent(id)}`);
-    showModal(item.title, `<span class="card-tag">${escapeHtml(item.category.replaceAll("_", " "))}</span><p>${escapeHtml(item.description)}</p><h3>Documents</h3><ul>${item.documents.map((doc) => `<li>${escapeHtml(doc)}</li>`).join("") || "<li>Confirm on the official portal.</li>"}</ul>${item.official_url ? `<a class="button primary" href="${escapeHtml(item.official_url)}" target="_blank" rel="noreferrer">Open official source ↗</a>` : ""}`);
+    showModal(item.title, `<span class="card-tag">${escapeHtml(item.category.replaceAll("_", " "))}</span><p>${escapeHtml(item.description)}</p><h3>Documents</h3><ul>${item.documents.map((doc) => `<li>${escapeHtml(doc)}</li>`).join("") || "<li>Confirm on the official portal.</li>"}</ul>${item.official_url ? `<a class="button primary" href="${escapeHtml(item.official_url)}" target="_blank" rel="noreferrer">Open official source ↗</a>` : ""}<button class="button secondary" data-ask-opportunity="${escapeHtml(item.id)}" data-opportunity-title="${escapeHtml(item.title)}">Ask NextStep Guide about this</button>`);
+    bindOpportunityAssistant(document.querySelector(".modal-backdrop"));
   } catch (problem) { showToast(problem.message); }
 }
 
@@ -413,18 +417,64 @@ function showModal(title, body) {
   backdrop.addEventListener("click", (event) => { if (event.target === backdrop || event.target.closest(".modal-close")) backdrop.remove(); });
 }
 
-function addChatMessage(role, text) {
+function addChatMessage(role, text, attribution = "") {
   const messages = $("#chat-messages");
   const message = document.createElement("div");
   message.className = `chat-message ${role}`;
-  message.textContent = text;
+  const content = document.createElement("span");
+  content.textContent = text;
+  message.appendChild(content);
+  if (attribution) {
+    const source = document.createElement("small");
+    source.className = "chat-attribution";
+    source.textContent = attribution;
+    message.appendChild(source);
+  }
   messages.appendChild(message);
   messages.scrollTop = messages.scrollHeight;
 }
 
-async function sendChatMessage(text) {
+function bindOpportunityAssistant(container) {
+  container.querySelectorAll("[data-ask-opportunity]").forEach((button) => {
+    button.addEventListener("click", () => {
+      startOpportunityConversation(button.dataset.askOpportunity, button.dataset.opportunityTitle);
+      document.querySelector(".modal-backdrop")?.remove();
+    });
+  });
+}
+
+function startOpportunityConversation(id, title) {
+  activeOpportunity = { id, title };
+  chatHistory.length = 0;
+  $("#chat-messages").replaceChildren();
+  addChatMessage(
+    "assistant",
+    `I’ll use public catalogue details for ${title}. Your saved profile isn’t attached; avoid including personal details in your messages.`,
+  );
+  $("#chat-context-label").textContent = `Using catalogue details: ${title}`;
+  $("#chat-context").hidden = false;
+  $("#chat-panel").hidden = false;
+  $("#chat-launcher").setAttribute("aria-expanded", "true");
+  refreshChatStatus();
+  sendChatMessage(
+    "Explain this opportunity in plain language. Summarize its listed criteria and documents, then give one next step. Do not decide my personal eligibility.",
+    id,
+  );
+}
+
+function clearOpportunityContext() {
+  activeOpportunity = null;
+  chatHistory.length = 0;
+  $("#chat-context").hidden = true;
+  $("#chat-messages").replaceChildren();
+  addChatMessage("assistant", "Context cleared. I can still answer general questions or help you navigate NextStep.");
+  refreshChatStatus();
+}
+
+async function sendChatMessage(text, opportunityId = activeOpportunity?.id) {
   const message = text.trim();
   if (!message) return;
+  const history = chatHistory.slice(-8);
   addChatMessage("user", message);
   chatHistory.push({ role: "user", content: message });
   $("#chat-input").value = "";
@@ -436,10 +486,18 @@ async function sendChatMessage(text) {
     const result = await request("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, history: chatHistory.slice(-8) }),
+      body: JSON.stringify({
+        message,
+        history,
+        ...(opportunityId ? { opportunity_id: opportunityId } : {}),
+      }),
     });
     pending.remove();
-    addChatMessage("assistant", result.reply);
+    addChatMessage(
+      "assistant",
+      result.reply,
+      result.source === "ai" ? providerLabel(result.provider) : "Offline catalogue guide",
+    );
     chatHistory.push({ role: "assistant", content: result.reply });
   } catch (problem) {
     pending.remove();
@@ -465,6 +523,7 @@ function initChatbot() {
   };
   launcher.addEventListener("click", () => (panel.hidden ? open() : close()));
   $("#chat-close").addEventListener("click", close);
+  $("#chat-context-clear").addEventListener("click", clearOpportunityContext);
   panel.addEventListener("keydown", (event) => {
     if (event.key === "Escape") close();
   });
@@ -487,7 +546,9 @@ async function refreshChatStatus() {
   try {
     const health = await request("/health");
     header.textContent = health.ai_configured && health.ai_provider !== "noop"
-      ? `${providerLabel(health.ai_provider)} online — ask anything`
+      ? activeOpportunity
+        ? `${providerLabel(health.ai_provider)} grounded in catalogue details`
+        : `${providerLabel(health.ai_provider)} online — ask anything`
       : "Offline help mode — configure Gemini API key for general questions";
   } catch (_) {
     header.textContent = "Ask anything — website help or general questions";

@@ -56,6 +56,33 @@ def test_opportunity_not_found_envelope(client: TestClient) -> None:
     assert response.json()["error"]["code"] == "not_found"
 
 
+def test_chat_context_rejects_unknown_opportunity(client: TestClient) -> None:
+    response = client.post(
+        "/api/v1/chat",
+        json={"message": "Explain this opportunity", "opportunity_id": "missing-record"},
+    )
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "not_found"
+
+
+def test_chat_context_has_catalogue_fallback_without_ai(client: TestClient) -> None:
+    opportunity = client.get("/api/v1/opportunities?limit=1").json()[0]
+    response = client.post(
+        "/api/v1/chat",
+        json={
+            "message": "Explain this opportunity",
+            "opportunity_id": opportunity["id"],
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["source"] == "template"
+    assert opportunity["title"] in response.json()["reply"]
+    assert "not your personal profile" in response.json()["reply"]
+    if opportunity["official_url"]:
+        assert opportunity["official_url"] in response.json()["reply"]
+
+
 def test_opportunity_detail(client: TestClient) -> None:
     listing = client.get("/api/v1/opportunities?limit=1")
     item_id = listing.json()[0]["id"]

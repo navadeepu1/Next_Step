@@ -110,7 +110,7 @@ The project also provides:
 - A searchable health-awareness catalogue
 - A responsive browser test UI
 - A FastAPI JSON API
-- An interactive “Ask NextStep” website guide chatbot powered by Google Gemini (free tier) or Groq when configured
+- An interactive “Ask NextStep” guide that uses Google Gemini (free tier) to explain a selected opportunity from its stored catalogue details, documents, criteria, and official source; saved profile fields are not automatically attached
 - SQLite persistence through SQLAlchemy
 - Local seed data for offline development
 - Optional live catalogue synchronization
@@ -139,6 +139,7 @@ The project also provides:
 - JSON and Markdown action plans
 - Template explanations
 - Optional AI adapters with deterministic fallback
+- Gemini-grounded opportunity explanations, with the selected catalogue record supplied as untrusted reference data and a deterministic offline fallback
 - Configured data synchronization with `SyncLog` records
 - Admin sync and content-management routes
 - Audit logging for admin actions
@@ -164,6 +165,16 @@ The project also provides:
 
 See [docs/CATALOGUE_VERIFICATION.md](docs/CATALOGUE_VERIFICATION.md) before
 marking catalogue records as verified.
+
+### AI Your Project Calls
+
+**Google Gemini API** (`generateContent`) powers NextStep's contextual opportunity
+guide and optional plain-language explanation rewriting. The guide retrieves one
+active opportunity by its catalogue ID, then sends only that public record's
+description, criteria, documents, source, and verification metadata to Gemini.
+It does not automatically attach the user's saved eligibility profile for this
+feature; user-entered chat messages are still sent normally. Gemini never
+decides eligibility. The rule engine remains the source of truth.
 
 ## Architecture
 
