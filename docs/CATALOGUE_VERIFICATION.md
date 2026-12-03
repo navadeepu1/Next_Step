@@ -1,5 +1,7 @@
 # Catalogue verification checklist
 
+Last updated: 2026-12-03
+
 Automated validation confirms that records have the expected shape, but it
 cannot prove that a government programme's current rules are correct. Before
 setting `verified: true`, a reviewer must complete the following for each

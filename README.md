@@ -1,5 +1,7 @@
 # NextStep
 
+Last updated: 2026-12-03
+
 Offline-first, profile-aware opportunity discovery for students, job seekers,
 farmers, senior citizens, and families.
 
@@ -108,7 +110,7 @@ The project also provides:
 - A searchable health-awareness catalogue
 - A responsive browser test UI
 - A FastAPI JSON API
-- An interactive “Ask NextStep” website guide chatbot powered by Groq when configured
+- An interactive “Ask NextStep” website guide chatbot powered by Google Gemini (free tier) or Groq when configured
 - SQLite persistence through SQLAlchemy
 - Local seed data for offline development
 - Optional live catalogue synchronization
@@ -276,8 +278,8 @@ It is not required for the normal backend test suite.
 Replace the URL with your fork if you are working from a fork.
 
 ```powershell
-git clone https://github.com/navadeepu1/websprint-2026-Next_Step.git
-cd websprint-2026-Next_Step
+git clone https://github.com/navadeepu1/Next_Step.git
+cd Next_Step
 ```
 
 ## Deploy on Render
@@ -291,14 +293,16 @@ It creates a Python web service with:
 - `/api/v1/health` as the health check
 - SQLite stored at `data/nextstep.db`
 - Render-generated values for `AUTH_SECRET` and `ADMIN_API_KEY`
+- `AI_PROVIDER=gemini` and `GEMINI_MODEL=gemini-3.8-flash` (provide your free-tier `GEMINI_API_KEY` when Render prompts for it)
 
 The Blueprint uses Render's Free plan. Free web services do not provide
 persistent disks, so SQLite data can be lost when the service restarts, spins
 down, or redeploys. Use this setup for demos, not durable user data. Before
 making the service public, review the generated admin key and replace the
 seeded demo credentials, or remove the demo-user seeding in
-[app/main.py](app/main.py). Configure `AUTH_SECRET`, `GROQ_API_KEY`, and set
-`AI_PROVIDER=groq` only if the optional chatbot is wanted. Set `CORS_ORIGINS`
+[app/main.py](app/main.py). Configure `AUTH_SECRET` and `GEMINI_API_KEY` (from
+Google AI Studio's free tier) for AI explanations and the chatbot, or set
+`AI_PROVIDER=noop` for strictly offline template mode. Set `CORS_ORIGINS`
 to the final frontend origin when the UI is hosted separately.
 
 ### Render deployment checklist
@@ -382,8 +386,8 @@ python -m pip install -r requirements-dev.txt
 ## Linux and macOS setup
 
 ```bash
-git clone https://github.com/navadeepu1/websprint-2026-Next_Step.git
-cd websprint-2026-Next_Step
+git clone https://github.com/navadeepu1/Next_Step.git
+cd Next_Step
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
@@ -417,10 +421,11 @@ are:
 | `DATABASE_URL` | `sqlite:///data/nextstep.db` | SQLAlchemy database URL |
 | `CORS_ORIGINS` | empty | Comma-separated allowed origins |
 | `ADMIN_API_KEY` | empty | Required for admin routes |
-| `AI_PROVIDER` | `noop` | `noop`, `gemini`, or `groq` |
-| `GEMINI_API_KEY` | empty | Gemini API key |
-| `GROQ_API_KEY` | empty | Groq API key |
-| `GROQ_MODEL` | `openai/gpt-oss-20b` | Groq chat-completion model; verify availability in your Groq account |
+| `AI_PROVIDER` | `noop` (in code) / `gemini` (in `.env.example`) | `noop`, `gemini`, or `groq` |
+| `GEMINI_API_KEY` | empty | Free-tier Gemini API key from Google AI Studio |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini model for explanations and chatbot |
+| `GROQ_API_KEY` | empty | Optional Groq API key |
+| `GROQ_MODEL` | `openai/gpt-oss-20b` | Optional Groq chat-completion model |
 | `AI_TIMEOUT_SECONDS` | `15` | AI request timeout |
 | `AI_MAX_TOKENS` | `300` | Maximum generated explanation length |
 | `AI_TEMPERATURE` | `0` | Generation randomness; `0` is deterministic |
@@ -435,24 +440,23 @@ are:
 | `AUTH_SECRET` | development placeholder | Session/authentication configuration secret |
 | `AUTH_SESSION_HOURS` | `24` | Authenticated session lifetime |
 
-For open-ended chatbot answers, configure Groq before starting the server:
+For open-ended chatbot answers and plain-language explanations, configure your free-tier Gemini API key before starting the server:
 
 ```powershell
 Copy-Item .env.example .env
 notepad .env
-# Set AI_PROVIDER=groq and GROQ_API_KEY=your-key
+# Set AI_PROVIDER=gemini and GEMINI_API_KEY=your-free-tier-key
 python -m uvicorn app.main:app --reload
 ```
 
 Restart Uvicorn after changing `.env`; settings are loaded when the process
 starts. If the chatbot header says “Offline help mode”, the server did not
-load a Groq provider/key and will intentionally return only built-in help
+load a Gemini or Groq API key and will intentionally return only built-in help
 responses.
 
 Never put a real key in `.env.example`, README files, screenshots, or chat
-messages. The key previously pasted into `.env.example` must be revoked in the
-Groq console and replaced with a new key stored only in the ignored local
-`.env` file.
+messages. Store keys only in the ignored local `.env` file or your hosting
+provider's secret environment variables.
 
 Never commit `.env`, API keys, or other credentials.
 
@@ -663,13 +667,13 @@ sample checklist so the flow can be demonstrated without creating an account.
 ### Website chatbot
 
 The browser UI includes an **Ask NextStep** chatbot in the lower-right corner.
-It accepts free-text questions, not just the suggested prompts. With Groq
-configured, it can answer general questions, explain concepts, help draft or
-rewrite text, and explain how to use this website. For NextStep questions it
-can describe eligibility checks, opportunities, health topics, action plans,
-API documentation, and official catalogue links. It is not a replacement for
-the eligibility endpoint, professional advice, or an official application
-decision.
+It accepts free-text questions, not just the suggested prompts. With Gemini
+(free tier) or Groq configured, it can answer general questions, explain
+concepts, help draft or rewrite text, and explain how to use this website. For
+NextStep questions it can describe eligibility checks, opportunities, health
+topics, action plans, API documentation, and official catalogue links. It is not
+a replacement for the eligibility endpoint, professional advice, or an official
+application decision.
 
 The API endpoint is:
 
@@ -766,15 +770,16 @@ For production, use a proper secret manager, HTTPS, role-based permissions,
 and a shared audit/rate-limit store rather than relying only on a single
 development API key and in-memory limiter.
 
-## Groq AI explanation workflow
+## Gemini AI explanation workflow
 
 For the complete setup and usage guide, see
 [docs/AI_USAGE.md](docs/AI_USAGE.md).
 
 The application always calculates eligibility with deterministic Python rules.
-Groq is used only after those rules finish, to rewrite an already-generated
-explanation in simpler, respectful language. Groq cannot add opportunities,
-change statuses, invent documents, or override a rule result.
+Google Gemini (or Groq) is used only after those rules finish, to rewrite an
+already-generated explanation in simpler, respectful language and to power the
+website chatbot. AI cannot add opportunities, change statuses, invent documents,
+or override a rule result.
 
 The workflow is:
 
@@ -782,19 +787,18 @@ The workflow is:
 Profile request
     -> deterministic eligibility engine
     -> template explanation
-    -> optional Groq rewrite
+    -> optional Gemini / Groq rewrite
     -> response with explanation_source = "ai" or "template"
 ```
 
-Groq is used in both:
+AI is used in:
 
 - `POST /api/v1/eligibility/check`
 - `POST /api/v1/plan`
 - `POST /api/v1/chat`
 
 The chatbot sends the current question and at most eight recent messages to
-the server. The Groq key remains server-side and is never exposed to the
-browser.
+the server. API keys remain server-side and are never exposed to the browser.
 
 The health endpoint reports the active provider, selected model, and whether
 the provider key is configured:
@@ -807,21 +811,21 @@ The response includes fields similar to:
 
 ```json
 {
-  "ai_provider": "groq",
+  "ai_provider": "gemini",
   "ai_configured": true,
-  "ai_model": "openai/gpt-oss-20b"
+  "ai_model": "gemini-3.8-flash"
 }
 ```
 
-### Enable Groq locally
+### Enable Gemini locally (free tier)
 
-Put the key in your local `.env` file only. Do not put it in `.env.example`,
-README files, source code, screenshots, or commits:
+Put your free Google AI Studio key in your local `.env` file only. Do not put
+it in `.env.example`, README files, source code, screenshots, or commits:
 
 ```text
-AI_PROVIDER=groq
-GROQ_API_KEY=your-new-groq-key
-GROQ_MODEL=openai/gpt-oss-20b
+AI_PROVIDER=gemini
+GEMINI_API_KEY=your-free-tier-gemini-key
+GEMINI_MODEL=gemini-3.8-flash
 AI_TIMEOUT_SECONDS=15
 AI_MAX_TOKENS=300
 AI_TEMPERATURE=0
@@ -842,19 +846,19 @@ Invoke-RestMethod http://127.0.0.1:8000/api/v1/health |
   Select-Object ai_provider, ai_configured, ai_model
 ```
 
-If `ai_configured` is `false`, check that `AI_PROVIDER=groq` is present and
-that `GROQ_API_KEY` is set in the same environment used to launch Uvicorn.
+If `ai_configured` is `false`, check that `AI_PROVIDER=gemini` is present and
+that `GEMINI_API_KEY` is set in the same environment used to launch Uvicorn.
 
-### Groq request behavior
+### Gemini request behavior
 
-The application sends a request to Groq's OpenAI-compatible endpoint with:
+The application sends a request to Google's `generateContent` endpoint with:
 
-- `Authorization: Bearer <key>`
-- The configured `GROQ_MODEL`
-- A protected system instruction
-- The deterministic explanation as the user message
-- `AI_TEMPERATURE`
-- `AI_MAX_TOKENS`
+- `x-goog-api-key: <key>` header
+- The configured `GEMINI_MODEL` (`gemini-3.8-flash` by default)
+- A protected `system_instruction`
+- The deterministic explanation or chat prompt in `contents`
+- `AI_TEMPERATURE` (`generationConfig.temperature`)
+- `AI_MAX_TOKENS` (`generationConfig.maxOutputTokens`)
 - `AI_TIMEOUT_SECONDS`
 
 Only the generated text is returned. The secret key is never included in an
@@ -865,31 +869,32 @@ API response, database cache value, audit record, or application log.
 Successful responses are stored in the `ai_cache` table using a SHA-256 key
 derived from the provider, model, and prompt. The API key itself is never part
 of the cache key. Repeated identical requests within
-`AI_CACHE_TTL_SECONDS` reuse the cached result and do not call Groq again.
+`AI_CACHE_TTL_SECONDS` reuse the cached result and do not call the provider again.
 
 The deterministic template is returned when:
 
 - `AI_PROVIDER=noop`
-- `GROQ_API_KEY` is empty
-- Groq returns an HTTP error
+- The selected provider key is empty
+- The provider returns an HTTP error
 - The request times out
-- Groq returns malformed or empty content
+- The provider returns malformed or empty content
 - The configured provider is unsupported
 
 In all fallback cases the API remains functional and returns
 `explanation_source: "template"`.
 
-The default provider is deterministic template output:
+The default offline mode is deterministic template output:
 
 ```text
 AI_PROVIDER=noop
 ```
 
-To enable Gemini:
+To enable Gemini (free tier):
 
 ```text
 AI_PROVIDER=gemini
 GEMINI_API_KEY=your-key
+GEMINI_MODEL=gemini-3.8-flash
 ```
 
 To enable Groq:
@@ -900,7 +905,7 @@ GROQ_API_KEY=your-key
 ```
 
 Never use a key that has been pasted into a public file or chat. Revoke
-exposed keys in the Groq console and create a replacement.
+exposed keys in Google AI Studio or the Groq console and create a replacement.
 
 ## Run the test suite
 

@@ -9,8 +9,23 @@ from app.config import get_settings
 from app.models import AICache
 
 
+_REWRITE_SYSTEM_PROMPT = (
+    "Rewrite only the supplied text. Never invent eligibility rules, "
+    "documents, links, guarantees, diagnoses, or treatment advice."
+)
+
+
 def _cache_key(prompt: str, provider: str, model: str) -> str:
     return hashlib.sha256(f"{provider}:{model}:{prompt}".encode("utf-8")).hexdigest()
+
+
+def _provider_key_and_model(provider: str) -> tuple[str, str]:
+    settings = get_settings()
+    if provider == "gemini":
+        return settings.gemini_api_key, settings.gemini_model
+    if provider == "groq":
+        return settings.groq_api_key, settings.groq_model
+    return "", "template"
 
 
 def _clean_output(output: Any) -> str:
@@ -22,13 +37,23 @@ def _clean_output(output: Any) -> str:
     return cleaned
 
 
-def _remote_explanation(prompt: str, provider: str, key: str) -> str:
+def _remote_explanation(
+    prompt: str,
+    provider: str,
+    key: str,
+    system_prompt: str | None = None,
+) -> str:
     settings = get_settings()
+    instruction = system_prompt or _REWRITE_SYSTEM_PROMPT
     if provider == "gemini":
         response = httpx.post(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent",
-            params={"key": key},
+            f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent",
+            headers={
+                "x-goog-api-key": key,
+                "Content-Type": "application/json",
+            },
             json={
+                "system_instruction": {"parts": [{"text": instruction}]},
                 "contents": [{"parts": [{"text": prompt}]}],
                 "generationConfig": {
                     "temperature": settings.ai_temperature,
@@ -49,13 +74,7 @@ def _remote_explanation(prompt: str, provider: str, key: str) -> str:
             json={
                 "model": settings.groq_model,
                 "messages": [
-                    {
-                        "role": "system",
-                        "content": (
-                            "Rewrite only the supplied text. Never invent eligibility rules, "
-                            "documents, links, guarantees, diagnoses, or treatment advice."
-                        ),
-                    },
+                    {"role": "system", "content": instruction},
                     {"role": "user", "content": prompt},
                 ],
                 "temperature": settings.ai_temperature,
@@ -70,15 +89,8 @@ def _remote_explanation(prompt: str, provider: str, key: str) -> str:
 
 def provider_status() -> dict[str, str | bool | int]:
     settings = get_settings()
-    key = settings.gemini_api_key if settings.ai_provider == "gemini" else settings.groq_api_key
+    key, model = _provider_key_and_model(settings.ai_provider)
     configured = settings.ai_provider == "noop" or bool(key)
-    model = (
-        settings.groq_model
-        if settings.ai_provider == "groq"
-        else "gemini-1.5-flash"
-        if settings.ai_provider == "gemini"
-        else "template"
-    )
     return {
         "provider": settings.ai_provider,
         "configured": configured,
@@ -90,8 +102,7 @@ def provider_status() -> dict[str, str | bool | int]:
 def explain(prompt: str, fallback: str, session: Session) -> tuple[str, str]:
     settings = get_settings()
     provider = settings.ai_provider
-    key = settings.gemini_api_key if provider == "gemini" else settings.groq_api_key
-    model = settings.groq_model if provider == "groq" else "gemini-1.5-flash"
+    key, model = _provider_key_and_model(provider)
     if provider == "noop" or not key:
         return fallback, "template"
 

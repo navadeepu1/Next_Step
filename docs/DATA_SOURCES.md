@@ -1,5 +1,7 @@
 # Data sources
 
+Last updated: 2026-12-03
+
 Seed data is local JSON under `seed/`. Live government endpoints are never hardcoded. Optional sync URLs come from `DATA_SOURCE_URLS`.
 
 ## Confirmed portals (manual review still required)

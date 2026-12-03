@@ -3,7 +3,7 @@ from collections.abc import Sequence
 import httpx
 
 from app.config import get_settings
-from app.services.ai import _clean_output, _remote_explanation
+from app.services.ai import _clean_output, _provider_key_and_model, _remote_explanation
 
 SITE_CONTEXT = """
 You are NextStep Guide, a friendly, capable general-purpose conversational AI
@@ -64,9 +64,9 @@ def _fallback(message: str) -> str:
     if any(word in lowered for word in ("link", "website", "portal", "access", "where")):
         return "Use the Opportunities section to open the official source for a catalogue record. NextStep does not replace those portals, so verify the current application instructions there."
     return (
-        "I can answer this kind of question when the Groq AI provider is enabled. "
+        "I can answer this kind of question when an AI provider (Gemini or Groq) is enabled. "
         "The current server is using offline template mode, so it can only answer "
-        "the built-in NextStep help topics. Set AI_PROVIDER=groq and GROQ_API_KEY "
+        "the built-in NextStep help topics. Set AI_PROVIDER=gemini and GEMINI_API_KEY "
         "in .env, then restart the server."
     )
 
@@ -74,14 +74,16 @@ def _fallback(message: str) -> str:
 def answer_chat(message: str, history: Sequence[dict[str, str]]) -> tuple[str, str]:
     settings = get_settings()
     fallback = _fallback(message)
-    if settings.ai_provider != "groq" or not settings.groq_api_key:
+    provider = settings.ai_provider
+    key, _model = _provider_key_and_model(provider)
+    if provider not in {"gemini", "groq"} or not key:
         return fallback, "template"
 
     conversation = "\n".join(
         f"{item['role'].upper()}: {item['content'][:1200]}" for item in history[-8:]
     )
     prompt = (
-        f"{SITE_CONTEXT}\n\nConversation so far:\n{conversation or '(new conversation)'}"
+        f"Conversation so far:\n{conversation or '(new conversation)'}"
         f"\n\nUSER: {message}\n\nAnswer the user's question first, then add "
         "relevant NextStep directions only when useful. Keep it concise but "
         "complete (normally under 250 words). Ask one clarifying question only "
@@ -90,7 +92,7 @@ def answer_chat(message: str, history: Sequence[dict[str, str]]) -> tuple[str, s
         "when you did not."
     )
     try:
-        reply = _remote_explanation(prompt, settings.ai_provider, settings.groq_api_key)
+        reply = _remote_explanation(prompt, provider, key, system_prompt=SITE_CONTEXT)
         return _clean_output(reply), "ai"
     except (httpx.HTTPError, KeyError, ValueError, TypeError):
         return fallback, "template"

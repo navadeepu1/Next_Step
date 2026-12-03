@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     admin_api_key: str = ""
     ai_provider: str = "noop"
     gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.8-flash"
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-20b"
     ai_timeout_seconds: float = Field(default=15.0, gt=0, le=120)

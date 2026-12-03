@@ -145,7 +145,7 @@ async function initializeAuth() {
   }
 }
 
-function setLoading(container, message = "Loadingâ€¦") {
+function setLoading(container, message = "Loading…") {
   container.innerHTML = `<div class="loading">${escapeHtml(message)}</div>`;
 }
 
@@ -192,8 +192,8 @@ function reasonMarkup(reason) {
 
 function eligibilityMarkup(payload) {
   const counts = payload.counts;
-  const summary = `<div class="result-summary"><span class="count-chip good">âœ“ ${counts.ELIGIBLE} eligible</span><span class="count-chip warn">â— ${counts.POSSIBLY_ELIGIBLE} possibly eligible</span><span class="count-chip">Ã— ${counts.NOT_ELIGIBLE} not eligible</span></div>`;
-  const cards = payload.results.length ? payload.results.map((item) => `<article class="result-card"><div class="result-top"><div><span class="card-tag">${escapeHtml(item.category.replaceAll("_", " "))}</span><h3>${escapeHtml(item.title)}</h3></div><span class="status ${escapeHtml(item.status)}">${escapeHtml(item.status.replaceAll("_", " "))}</span></div>${item.reasons.map(reasonMarkup).join("")}${item.near_miss ? `<p><strong>Near miss:</strong> ${escapeHtml(item.near_miss)}</p>` : ""}<p><strong>Documents:</strong> ${escapeHtml(item.documents.join(", ") || "Check the official portal")}</p>${item.official_url ? `<a class="text-link" href="${escapeHtml(item.official_url)}" target="_blank" rel="noreferrer">Open official source â†—</a>` : ""}</article>`).join("") : `<div class="empty">No matching opportunities were found for this profile.</div>`;
+  const summary = `<div class="result-summary"><span class="count-chip good">✓ ${counts.ELIGIBLE} eligible</span><span class="count-chip warn">● ${counts.POSSIBLY_ELIGIBLE} possibly eligible</span><span class="count-chip">× ${counts.NOT_ELIGIBLE} not eligible</span></div>`;
+  const cards = payload.results.length ? payload.results.map((item) => `<article class="result-card"><div class="result-top"><div><span class="card-tag">${escapeHtml(item.category.replaceAll("_", " "))}</span><h3>${escapeHtml(item.title)}</h3></div><span class="status ${escapeHtml(item.status)}">${escapeHtml(item.status.replaceAll("_", " "))}</span></div>${item.reasons.map(reasonMarkup).join("")}${item.near_miss ? `<p><strong>Near miss:</strong> ${escapeHtml(item.near_miss)}</p>` : ""}<p><strong>Documents:</strong> ${escapeHtml(item.documents.join(", ") || "Check the official portal")}</p>${item.official_url ? `<a class="text-link" href="${escapeHtml(item.official_url)}" target="_blank" rel="noreferrer">Open official source ↗</a>` : ""}</article>`).join("") : `<div class="empty">No matching opportunities were found for this profile.</div>`;
   return `${summary}${payload.explanation ? `<div class="notice">${escapeHtml(payload.explanation)}</div>` : ""}${cards}${payload.health_topics?.length ? `<div class="notice">${escapeHtml(payload.health_disclaimer)}</div>` : ""}`;
 }
 
@@ -212,7 +212,7 @@ async function checkEligibility(event) {
     }
     const area = $("#eligibility-results");
     area.hidden = false;
-    setLoading(area, "Evaluating opportunities against your profileâ€¦");
+    setLoading(area, "Evaluating opportunities against your profile…");
     const payload = await request("/eligibility/check", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -227,7 +227,7 @@ async function checkEligibility(event) {
 }
 
 function opportunityMarkup(item) {
-  return `<article class="opportunity-card"><span class="card-tag">${escapeHtml(item.category.replaceAll("_", " "))}</span><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p><div class="card-footer"><span class="status ${item.verified ? "ELIGIBLE" : "POSSIBLY_ELIGIBLE"}">${item.verified ? "Verified" : "Verify first"}</span><button class="text-link detail-button" data-opportunity="${escapeHtml(item.id)}">View details â†’</button></div><div class="card-actions"><button class="button ghost small" data-save-opportunity="${escapeHtml(item.id)}">Save</button><button class="button secondary small" data-track-opportunity="${escapeHtml(item.id)}">Track</button></div></article>`;
+  return `<article class="opportunity-card"><span class="card-tag">${escapeHtml(item.category.replaceAll("_", " "))}</span><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.description)}</p><div class="card-footer"><span class="status ${item.verified ? "ELIGIBLE" : "POSSIBLY_ELIGIBLE"}">${item.verified ? "Verified" : "Verify first"}</span><button class="text-link detail-button" data-opportunity="${escapeHtml(item.id)}">View details →</button></div><div class="card-actions"><button class="button ghost small" data-save-opportunity="${escapeHtml(item.id)}">Save</button><button class="button secondary small" data-track-opportunity="${escapeHtml(item.id)}">Track</button></div></article>`;
 }
 
 async function loadOpportunities() {
@@ -376,12 +376,12 @@ function renderDemoPlan() {
 async function showOpportunity(id) {
   try {
     const item = await request(`/opportunities/${encodeURIComponent(id)}`);
-    showModal(item.title, `<span class="card-tag">${escapeHtml(item.category.replaceAll("_", " "))}</span><p>${escapeHtml(item.description)}</p><h3>Documents</h3><ul>${item.documents.map((doc) => `<li>${escapeHtml(doc)}</li>`).join("") || "<li>Confirm on the official portal.</li>"}</ul>${item.official_url ? `<a class="button primary" href="${escapeHtml(item.official_url)}" target="_blank" rel="noreferrer">Open official source â†—</a>` : ""}`);
+    showModal(item.title, `<span class="card-tag">${escapeHtml(item.category.replaceAll("_", " "))}</span><p>${escapeHtml(item.description)}</p><h3>Documents</h3><ul>${item.documents.map((doc) => `<li>${escapeHtml(doc)}</li>`).join("") || "<li>Confirm on the official portal.</li>"}</ul>${item.official_url ? `<a class="button primary" href="${escapeHtml(item.official_url)}" target="_blank" rel="noreferrer">Open official source ↗</a>` : ""}`);
   } catch (problem) { showToast(problem.message); }
 }
 
 function topicMarkup(item) {
-  return `<article class="topic-card"><span class="card-tag">Health awareness</span><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.summary)}</p><div class="card-footer"><span></span><button class="text-link detail-button" data-topic="${escapeHtml(item.id)}">Read topic â†’</button></div></article>`;
+  return `<article class="topic-card"><span class="card-tag">Health awareness</span><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.summary)}</p><div class="card-footer"><span></span><button class="text-link detail-button" data-topic="${escapeHtml(item.id)}">Read topic →</button></div></article>`;
 }
 
 async function loadTopics(query = "") {
@@ -408,7 +408,7 @@ function showModal(title, body) {
   document.querySelector(".modal-backdrop")?.remove();
   const backdrop = document.createElement("div");
   backdrop.className = "modal-backdrop";
-  backdrop.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><button class="modal-close" aria-label="Close">Ã—</button><h2 id="modal-title">${escapeHtml(title)}</h2><div>${body}</div></div>`;
+  backdrop.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><button class="modal-close" aria-label="Close">×</button><h2 id="modal-title">${escapeHtml(title)}</h2><div>${body}</div></div>`;
   document.body.appendChild(backdrop);
   backdrop.addEventListener("click", (event) => { if (event.target === backdrop || event.target.closest(".modal-close")) backdrop.remove(); });
 }
@@ -430,7 +430,7 @@ async function sendChatMessage(text) {
   $("#chat-input").value = "";
   const pending = document.createElement("div");
   pending.className = "chat-message assistant pending";
-  pending.textContent = "Thinkingâ€¦";
+  pending.textContent = "Thinking…";
   $("#chat-messages").appendChild(pending);
   try {
     const result = await request("/chat", {
@@ -475,14 +475,20 @@ function initChatbot() {
   $$("#chat-suggestions button").forEach((button) => button.addEventListener("click", () => sendChatMessage(button.textContent)));
 }
 
+function providerLabel(provider) {
+  if (provider === "gemini") return "Gemini";
+  if (provider === "groq") return "Groq";
+  return provider ? provider.toUpperCase() : "AI";
+}
+
 async function refreshChatStatus() {
   const header = document.querySelector("#chat-title")?.parentElement?.querySelector("small");
   if (!header) return;
   try {
     const health = await request("/health");
-    header.textContent = health.ai_configured && health.ai_provider === "groq"
-      ? "AI online — ask anything"
-      : "Offline help mode — configure Groq for general questions";
+    header.textContent = health.ai_configured && health.ai_provider !== "noop"
+      ? `${providerLabel(health.ai_provider)} online — ask anything`
+      : "Offline help mode — configure Gemini API key for general questions";
   } catch (_) {
     header.textContent = "Ask anything — website help or general questions";
   }
@@ -493,7 +499,7 @@ async function generatePlan() {
   try {
     lastProfile ||= profileFromForm();
     area.hidden = false;
-    setLoading(area, "Building your action planâ€¦");
+    setLoading(area, "Building your action plan…");
     const format = $("#plan-format").value;
     const result = await request(`/plan?format=${format}`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lastProfile),
@@ -501,7 +507,7 @@ async function generatePlan() {
     if (format === "markdown") {
       area.innerHTML = `<pre class="markdown-output">${escapeHtml(result)}</pre>`;
     } else {
-      area.innerHTML = `<div class="result-card"><h2>Checklist</h2><ul class="checklist">${result.checklist.map((item) => `<li><input type="checkbox" aria-label="${escapeHtml(item.text)}"><span>${escapeHtml(item.text)}</span></li>`).join("")}</ul>${result.documents.length ? `<h3>Documents to gather</h3><p>${escapeHtml(result.documents.join(" â€¢ "))}</p>` : ""}${result.links.length ? `<h3>Official links</h3><div class="link-list">${result.links.map((link) => `<a href="${escapeHtml(link.url || "#")}" target="_blank" rel="noreferrer">${escapeHtml(link.title || link.url || "Open link")} â†—</a>`).join("")}</div>` : ""}${result.warnings.map((warning) => `<div class="notice">${escapeHtml(warning)}</div>`).join("")}</div>`;
+      area.innerHTML = `<div class="result-card"><h2>Checklist</h2><ul class="checklist">${result.checklist.map((item) => `<li><input type="checkbox" aria-label="${escapeHtml(item.text)}"><span>${escapeHtml(item.text)}</span></li>`).join("")}</ul>${result.documents.length ? `<h3>Documents to gather</h3><p>${escapeHtml(result.documents.join(" • "))}</p>` : ""}${result.links.length ? `<h3>Official links</h3><div class="link-list">${result.links.map((link) => `<a href="${escapeHtml(link.url || "#")}" target="_blank" rel="noreferrer">${escapeHtml(link.title || link.url || "Open link")} ↗</a>`).join("")}</div>` : ""}${result.warnings.map((warning) => `<div class="notice">${escapeHtml(warning)}</div>`).join("")}</div>`;
     }
 
     showToast("Your action plan is ready.");
@@ -518,7 +524,7 @@ async function loadDashboard() {
     $("#stat-topics").textContent = topics.length;
     $("#stat-status").textContent = health.status === "ok" ? "Online" : "Degraded";
     $("#api-status").textContent = health.status === "ok"
-      ? (health.ai_provider === "groq" && health.ai_configured ? "API + Groq online" : "API online")
+      ? (health.ai_provider !== "noop" && health.ai_configured ? `API + ${providerLabel(health.ai_provider)} online` : "API online")
       : "API degraded";
     $(".api-pill").classList.toggle("ok", health.status === "ok");
   } catch (_) {

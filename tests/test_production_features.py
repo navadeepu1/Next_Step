@@ -146,6 +146,59 @@ def test_chatbot_uses_groq_with_history(tmp_path: Path, monkeypatch: pytest.Monk
     get_settings.cache_clear()
 
 
+def test_gemini_explanation_uses_api_key_header_and_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'gemini.db').as_posix()}")
+    monkeypatch.setenv("AI_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-3.8-flash")
+    get_settings.cache_clear()
+    engine = make_engine()
+    Base.metadata.create_all(engine)
+    factory = make_session_factory(engine)
+
+    with respx.mock:
+        route = respx.post("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent").mock(
+            return_value=httpx.Response(
+                200,
+                json={"candidates": [{"content": {"parts": [{"text": "A clearer Gemini explanation."}]}}]},
+            )
+        )
+        from app.services.ai import explain
+
+        with factory() as session:
+            assert explain("prompt", "fallback", session) == ("A clearer Gemini explanation.", "ai")
+            assert explain("prompt", "fallback", session) == ("A clearer Gemini explanation.", "ai")
+        assert route.call_count == 1
+        assert route.calls[0].request.headers["x-goog-api-key"] == "test-gemini-key"
+        assert route.calls[0].request.content and b"system_instruction" in route.calls[0].request.content
+
+    engine.dispose()
+    get_settings.cache_clear()
+
+
+def test_chatbot_uses_gemini_with_history(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'chat-gemini.db').as_posix()}")
+    monkeypatch.setenv("AI_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-chat-key")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-3.8-flash")
+    get_settings.cache_clear()
+    from app.services.chat import answer_chat
+
+    with respx.mock:
+        route = respx.post("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent").mock(
+            return_value=httpx.Response(
+                200,
+                json={"candidates": [{"content": {"parts": [{"text": "Open Opportunities to browse records."}]}}]},
+            )
+        )
+        reply, source = answer_chat("Where can I browse schemes?", [{"role": "user", "content": "Hi"}])
+        assert source == "ai"
+        assert "Opportunities" in reply
+        assert route.calls[0].request.headers["x-goog-api-key"] == "test-gemini-chat-key"
+        assert b"Where can I browse schemes?" in route.calls[0].request.content
+    get_settings.cache_clear()
+
+
 def test_chat_endpoint_returns_structured_response(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'chat-api.db').as_posix()}")
     monkeypatch.setenv("AI_PROVIDER", "noop")
